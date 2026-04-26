@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+API_REGISTRY="https://dev:5000"
+PULL_REGISTRY="registry.local:5000"
+
+# ── helpers ────────────────────────────────────────────────────────────────────
+
+die() {
+    echo "erro: $*" >&2
+    exit 1
+}
+info() { echo "» $*" >&2; }
+
+# Detecta ferramenta de clipboard disponível
+clipboard_copy() {
+    local text="$1"
+    if command -v xclip &>/dev/null; then
+        printf '%s' "$text" | xclip -selection clipboard
+    else
+        return 1
+    fi
+}
+
+# Wrapper curl com checagem de status HTTP
+api_get() {
+    local url="$1"
+    local body
+    body=$(curl -sk --fail-with-body "$url") || die "falha ao acessar ${url}"
+    # Checa erro no payload JSON (registry retorna {"errors":[...]})
+    if jq -e '.errors' <<<"$body" &>/dev/null; then
+        jq -r '.errors[].message' <<<"$body" >&2
+        exit 1
+    fi
+    printf '%s' "$body"
+}
+
+# fzf com saída de ESC/Ctrl-C tratada (não quebra o script)
+pick() {
+    local prompt="$1"
+    shift
+    local result
+    # fzf retorna 130 no ESC — capturamos e saímos limpo
+    result=$(fzf --prompt="$prompt" --height=40% --layout=reverse \
+        --border --info=inline "$@") || exit 0
+    printf '%s' "$result"
+}
+
+# ── catálogo ───────────────────────────────────────────────────────────────────
+
+info "carregando catálogo…"
+catalog=$(api_get "${API_REGISTRY}/v2/_catalog")
+repo_count=$(jq '.repositories | length' <<<"$catalog")
+info "${repo_count} repositórios encontrados"
+
+repo=$(jq -r '.repositories[]' <<<"$catalog" | sort | pick 'repo > ')
+[[ -z "$repo" ]] && exit 0
+
+# ── tags ───────────────────────────────────────────────────────────────────────
+
+info "carregando tags de ${repo}…"
+tags_json=$(api_get "${API_REGISTRY}/v2/${repo}/tags/list")
+
+mapfile -t tags < <(jq -r '.tags[]?' <<<"$tags_json" | sort -V)
+((${#tags[@]} > 0)) || die "nenhuma tag encontrada para ${repo}"
+
+tag=$(printf '%s\n' "${tags[@]}" | pick 'tag > ')
+[[ -z "$tag" ]] && exit 0
+
+# ── imagem selecionada ─────────────────────────────────────────────────────────
+
+image="${PULL_REGISTRY}/${repo}:${tag}"
+pull_cmd="docker pull ${image}"
+
+echo
+echo "  imagem : ${image}"
+echo "  comando: ${pull_cmd}"
+echo
+
+# ── ação ───────────────────────────────────────────────────────────────────────
+
+action=$(printf 'executar agora\ncopiar para clipboard\nexecutar + copiar\napenas imprimir' |
+    pick 'ação > ')
+
+case "$action" in
+    "executar agora")
+        info "executando…"
+        docker pull "$image"
+        ;;
+    "copiar para clipboard")
+        clipboard_copy "$pull_cmd" &&
+            info "copiado: ${pull_cmd}" ||
+            { info "nenhum clipboard disponível — comando acima"; }
+        ;;
+    "executar + copiar")
+        info "executando…"
+        docker pull "$image"
+        clipboard_copy "$pull_cmd" && info "comando copiado para clipboard" || true
+        ;;
+    "apenas imprimir" | *)
+        echo "$pull_cmd"
+        ;;
+esac
+
+exit 0
