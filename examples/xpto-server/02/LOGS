@@ -1,0 +1,26 @@
+» docker pull registry.local:5000/ivancarlos/xpto-server:amd64-1.2.5
+
+amd64-1.2.5: Pulling from ivancarlos/xpto-server
+ed44630a09bd: Pull complete
+bb4e6a838f94: Pull complete
+4fffe312d00f: Pull complete
+3875f42d7b52: Pull complete
+5d64d8b6c327: Pull complete
+242b083fc99b: Pull complete
+d60c21c3e4d5: Pull complete
+c4cc5bed24a9: Pull complete
+dea19d413ac7: Pull complete
+290ca625d9b3: Pull complete
+Digest: sha256:643647784fc3dd6d0aca16966f8f29586a456ddfc19bc478fff0bb07da53ddbb
+Status: Downloaded newer image for registry.local:5000/ivancarlos/xpto-server:amd64-1.2.5
+registry.local:5000/ivancarlos/xpto-server:amd64-1.2.5
+✓ pull concluído
+ivan*:  /workspace/dkreg main
+$ docker ps
+CONTAINER ID   IMAGE     COMMAND   CREATED   STATUS    PORTS     NAMES
+ivan*:  /workspace/dkreg main
+$ docker images
+                                                                                                           i Info →   U  In Use
+IMAGE                                                    ID             DISK USAGE   CONTENT SIZE   EXTRA
+registry.local:5000/ivancarlos/xpto-server:amd64-1.2.5   643647784fc3        163MB         42.2MB
+
